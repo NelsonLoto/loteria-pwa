@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#f5a623">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lotería">
+<title>Generador de Lotería</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0f;
+    --surface: #18181b;
+    --border: rgba(255,255,255,0.08);
+    --quini: #f5a623;
+    --quini-soft: rgba(245,166,35,0.12);
+    --loto: #e84040;
+    --loto-soft: rgba(232,64,64,0.12);
+    --plus: #4da6ff;
+    --plus-soft: rgba(77,166,255,0.12);
+    --text: #f0ede8;
+    --muted: #888;
+    --tag-bg: #2a2a2e;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Roboto', 'Noto Sans', sans-serif;
+    min-height: 100vh;
+    padding: 0 0 env(safe-area-inset-bottom, 2rem);
+  }
+
+  /* ── Install banner ── */
+  #install-banner {
+    display: none;
+    position: fixed;
+    bottom: 1rem;
+    left: 1rem; right: 1rem;
+    background: #1e1e22;
+    border: 1px solid rgba(245,166,35,0.4);
+    border-radius: 14px;
+    padding: 14px 16px;
+    z-index: 999;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  #install-banner.visible { display: flex; }
+  #install-banner p { flex: 1; font-size: 13px; color: var(--text); line-height: 1.4; }
+  #install-banner p span { color: var(--quini); font-weight: 700; }
+  .install-btn {
+    background: var(--quini); color: #0e0e0f;
+    border: none; border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dismiss-btn {
+    background: none; border: none;
+    color: var(--muted); font-size: 20px;
+    cursor: pointer; padding: 0 2px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    background: linear-gradient(160deg, #1a1508 0%, #0e0e0f 60%);
+    border-bottom: 1px solid var(--border);
+    padding: 2.5rem 1.25rem 2rem;
+    text-align: center;
+  }
+
+  .hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--quini);
+    margin-bottom: 0.75rem;
+  }
+
+  .hero-title {
+    font-weight: 900;
+    font-size: clamp(64px, 24vw, 100px);
+    line-height: 0.9;
+    color: var(--text);
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+  }
+
+  .hero-title span { color: var(--quini); }
+
+  .hero-sub {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.65;
+    margin-bottom: 1.25rem;
+    max-width: 320px;
+    margin-left: auto; margin-right: auto;
+  }
+
+  .hero-reminder {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--quini-soft);
+    border: 1px solid rgba(245,166,35,0.3);
+    border-radius: 99px;
+    padding: 8px 18px;
+    font-size: 12px; color: var(--quini);
+    max-width: 290px; text-align: left; line-height: 1.45;
+  }
+  .hero-reminder::before { content: '★'; font-size: 10px; flex-shrink: 0; }
+
+  .container { padding: 1.5rem 1rem; }
+
+  /* ── Cards ── */
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .game-card.quini { border-top: 3px solid var(--quini); }
+  .game-card.loto  { border-top: 3px solid var(--loto); }
+
+  .card-header {
+    display: flex; justify-content: space-between;
+    align-items: flex-start; margin-bottom: 1.1rem;
+  }
+
+  .card-name { font-weight: 900; font-size: 22px; text-transform: uppercase; line-height: 1; }
+  .quini .card-name { color: var(--quini); }
+  .loto  .card-name { color: var(--loto); }
+  .card-org { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .card-schedule { font-size: 11px; color: var(--muted); text-align: right; line-height: 1.5; }
+
+  .section-label {
+    font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  }
+
+  .balls-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 1.1rem; }
+
+  .ball {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+  }
+  .ball.q    { background: var(--quini-soft); color: var(--quini); border: 1px solid rgba(245,166,35,0.35); }
+  .ball.l    { background: var(--loto-soft);  color: var(--loto);  border: 1px solid rgba(232,64,64,0.35); }
+  .ball.plus { background: var(--plus-soft);  color: var(--plus);  border: 1px solid rgba(77,166,255,0.35); width:38px; height:38px; font-size:13px; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    background: var(--tag-bg); color: var(--muted);
+    font-size: 10px; padding: 3px 9px;
+    border-radius: 99px; border: 1px solid var(--border);
+  }
+
+  /* ── Botón ── */
+  .gen-btn {
+    width: 100%; background: var(--quini); color: #0e0e0f;
+    border: none; border-radius: 12px; padding: 15px;
+    font-weight: 900; font-size: 17px;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    cursor: pointer; margin-bottom: 2rem;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.15s;
+  }
+  .gen-btn:active { opacity: 0.75; }
+
+  /* ── Historial ── */
+  .history-title {
+    font-size: 10px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+  }
+
+  .history-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+
+  .history-ts { font-size: 11px; color: var(--muted); min-width: 48px; }
+  .mini-balls { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+
+  .mini-ball {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+  }
+  .mini-ball.q    { background: var(--quini-soft); color: var(--quini); }
+  .mini-ball.l    { background: var(--loto-soft);  color: var(--loto); }
+  .mini-ball.plus { background: var(--plus-soft);  color: var(--plus); }
+
+  .hist-label { font-size:9px; color:var(--muted); margin-bottom:4px; letter-spacing:0.1em; text-transform:uppercase; }
+  .empty-state { font-size:13px; color:var(--muted); text-align:center; padding:1.5rem; }
+  .footer { text-align:center; font-size:11px; color:#444; margin-top:2rem; padding:0 1rem 2rem; }
+
+  @keyframes pop {
+    0%   { transform: scale(0.5); opacity: 0; }
+    70%  { transform: scale(1.12); }
+    100% { transform: scale(1);   opacity: 1; }
+  }
+  .ball.animate { animation: pop 0.3s ease forwards; }
+</style>
+</head>
+<body>
+
+<!-- Banner de instalación -->
+<div id="install-banner">
+  <p><span>Instalá la app</span><br>Agregá esta app a tu pantalla de inicio para usarla sin internet.</p>
+  <button class="install-btn" id="install-btn">Instalar</button>
+  <button class="dismiss-btn" id="dismiss-btn">✕</button>
+</div>
+
+<div class="hero">
+  <p class="hero-eyebrow">Recordatorio — lunes y viernes</p>
+  <h1 class="hero-title">Hoy<br>toca<br><span>jugar</span></h1>
+  <p class="hero-sub">
+    Generá tus números antes del sorteo del
+    <strong style="color:var(--text)">miércoles (Quini 21:15 hs)</strong> y
+    <strong style="color:var(--text)">sábado (Loto Plus 22:00 hs)</strong>.
+  </p>
+  <div class="hero-reminder">Anotá los números y jugálos en la agencia antes del cierre</div>
+</div>
+
+<div class="container">
+
+  <div class="game-card quini">
+    <div class="card-header">
+      <div>
+        <div class="card-name">Quini 6</div>
+        <div class="card-org">Lotería de Santa Fe</div>
+      </div>
+      <div class="card-schedule">Mié y Sáb<br>21:15 hs</div>
+    </div>
+    <div class="section-label">Tu combinación</div>
+    <div class="balls-row" id="q-main"></div>
+    <div class="tags">
+      <span class="tag">Tradicional</span>
+      <span class="tag">Revancha +$750</span>
+      <span class="tag">Siempre sale +$750</span>
+      <span class="tag">Pozo extra incluido</span>
+    </div>
+  </div>
+
+  <div class="game-card loto">
+    <div class="card-header">
+      <div>
+        <div class="card-name">Loto Plus</div>
+        <div class="card-org">Lotería de CABA</div>
+      </div>
+      <div class="card-schedule">Mié y Sáb<br>22:00 hs</div>
+    </div>
+    <div class="section-label">Tu combinación</div>
+    <div class="balls-row" id="l-main"></div>
+    <div class="section-label">Número plus</div>
+    <div class="balls-row" id="l-plus"></div>
+    <div class="tags">
+      <span class="tag">Tradicional</span>
+      <span class="tag">Match</span>
+      <span class="tag">Desquite</span>
+      <span class="tag">Sale o sale</span>
+    </div>
+  </div>
+
+  <button class="gen-btn" onclick="generate()">↻ Generar nuevos números</button>
+
+  <div class="history-section">
+    <p class="history-title">Historial de esta sesión</p>
+    <div id="history-list"><p class="empty-state">Todavía no generaste números.</p></div>
+  </div>
+
+  <div class="footer">Generador de Lotería · PWA · sin internet requerido</div>
+</div>
+
+<script>
+  // ── Service Worker ──
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(console.error);
+  }
+
+  // ── Install prompt ──
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('install-banner').classList.add('visible');
+  });
+
+  document.getElementById('install-btn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('install-banner').classList.remove('visible');
+  });
+
+  document.getElementById('dismiss-btn').addEventListener('click', () => {
+    document.getElementById('install-banner').classList.remove('visible');
+  });
+
+  // ── Generador ──
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function pickUnique(count,min,max){
+    const pool=[];
+    for(let i=min;i<=max;i++) pool.push(i);
+    for(let i=pool.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [pool[i],pool[j]]=[pool[j],pool[i]];
+    }
+    return pool.slice(0,count).sort((a,b)=>a-b);
+  }
+
+  const history=[];
+
+  function renderBalls(id,nums,cls){
+    const el=document.getElementById(id);
+    el.innerHTML=nums.map((n,i)=>`<div class="ball ${cls}" style="animation-delay:${i*0.05}s">${pad(n)}</div>`).join('');
+    setTimeout(()=>{ el.querySelectorAll('.ball').forEach(b=>b.classList.add('animate')); },10);
+  }
+
+  function generate(){
+    const qMain=pickUnique(6,0,45);
+    const lMain=pickUnique(6,0,45);
+    const lPlus=Math.floor(Math.random()*10);
+
+    renderBalls('q-main',qMain,'q');
+    renderBalls('l-main',lMain,'l');
+    document.getElementById('l-plus').innerHTML=`<div class="ball plus animate">${lPlus}</div>`;
+
+    const now=new Date();
+    const ts=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    history.unshift({ts,qMain,lMain,lPlus});
+    if(history.length>5) history.pop();
+
+    document.getElementById('history-list').innerHTML=history.map(h=>`
+      <div class="history-item">
+        <span class="history-ts">${h.ts} hs</span>
+        <div>
+          <div class="hist-label">Quini 6</div>
+          <div class="mini-balls">${h.qMain.map(n=>`<div class="mini-ball q">${pad(n)}</div>`).join('')}</div>
+        </div>
+        <div>
+          <div class="hist-label">Loto Plus</div>
+          <div class="mini-balls">
+            ${h.lMain.map(n=>`<div class="mini-ball l">${pad(n)}</div>`).join('')}
+            <div class="mini-ball plus">${h.lPlus}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  generate();
+</script>
+</body>
+</html>
